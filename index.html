@@ -83,14 +83,13 @@
       <button class="tab" id="tabVid" onclick="cambiarPestana('vid')">🎞️ ANIMAR FOTO</button>
     </div>
 
-    <!-- CREAR IMAGEN -->
     <div id="panelImg" class="tarjeta">
       <label class="titulo-campo">Describe la imagen que quieres crear:</label>
-      <textarea id="textoImg" rows="3" placeholder="Ej: Un niño corriendo feliz por la playa al atardecer, fotografía realista..."></textarea>
+      <textarea id="textoImg" rows="3" placeholder="Ej: Un tigre caminando en la selva, fotografía realista..."></textarea>
 
       <label class="titulo-campo">Estilo visual:</label>
       <select id="estiloImg">
-        <option value="photorealistic, ultra detailed, sharp focus, 8k, natural lighting, realistic face and hands">📸 Fotografía Realista HD</option>
+        <option value="photorealistic, ultra detailed, sharp focus, 8k, natural lighting">📸 Fotografía Realista HD</option>
         <option value="cinematic movie scene, dramatic lighting, 35mm lens, sharp focus">🎬 Escena de Película</option>
         <option value="high quality anime art, vibrant colors, crisp details">🎨 Estilo Anime</option>
       </select>
@@ -98,24 +97,21 @@
       <button class="btn-accion" id="btnGenImg" onclick="generarImagenReal()">✨ GENERAR IMAGEN HD</button>
     </div>
 
-    <!-- ANIMAR FOTO REAL -->
     <div id="panelVid" class="tarjeta oculto">
       <label for="inputFoto" class="btn-subir" id="labelSubir">📁 TOCA AQUÍ PARA SUBIR TU FOTO</label>
       <input type="file" id="inputFoto" accept="image/*" onchange="procesarFotoSubida(event)">
       <img id="vistaPrevia" alt="Vista previa">
 
       <label class="titulo-campo">¿Qué movimiento quieres que haga la persona o escena?</label>
-      <textarea id="textoVid" rows="3" placeholder="Ej: El niño corre por la playa sonriendo, las olas se mueven suavemente..."></textarea>
+      <textarea id="textoVid" rows="3" placeholder="Ej: El tigre camina hacia adelante mirando a la cámara..."></textarea>
 
       <button class="btn-accion" id="btnGenVid" onclick="generarVideoReal()">🎬 DAR VIDA A LA FOTO (IA)</button>
     </div>
 
-    <!-- RESULTADO -->
     <div class="resultado" id="cajaResultado">
       <p style="color:#64748b; font-size: 14px;">Aquí aparecerá tu imagen o video generado</p>
     </div>
   </div>
-
   <script>
     let fotoComprimidaBase64 = null;
 
@@ -135,7 +131,7 @@
         const img = new Image();
         img.onload = function() {
           const canvas = document.createElement('canvas');
-          const maxLado = 768;
+          const maxLado = 512;
           let w = img.width;
           let h = img.height;
           if (w > h && w > maxLado) { h = Math.round(h * maxLado / w); w = maxLado; }
@@ -181,48 +177,68 @@
         const data = await resp.json();
         if (!resp.ok) throw new Error(data.error || "Error al generar imagen");
 
-        caja.innerHTML = `
-          <img src="${data.resultado}" alt="Imagen IA">
-          <a href="${data.resultado}" download="imagen-flux-ia.jpg" class="btn-descargar">⬇️ DESCARGAR IMAGEN HD</a>
-        `;
+        caja.innerHTML = '<img src="' + data.resultado + '" alt="Imagen IA"><a href="' + data.resultado + '" target="_blank" download="imagen-flux-ia.webp" class="btn-descargar">⬇️ DESCARGAR IMAGEN HD</a>';
       } catch (err) {
-        caja.innerHTML = `<p style='color:#f87171; font-size:13px;'>⚠️ ${err.message}</p>`;
+        caja.innerHTML = '<p style="color:#f87171; font-size:13px;">⚠️ ' + err.message + '</p>';
       } finally {
         btn.disabled = false;
       }
     }
-
     async function generarVideoReal() {
       if (!fotoComprimidaBase64) return alert("Primero toca el recuadro azul para subir una foto.");
       const movimiento = document.getElementById('textoVid').value.trim();
-      if (!movimiento) return alert("Escribe qué movimiento quieres que haga la foto (ej: mujer nadando en el mar).");
+      if (!movimiento) return alert("Escribe qué movimiento quieres que haga la foto.");
 
       const caja = document.getElementById('cajaResultado');
       const btn = document.getElementById('btnGenVid');
 
       btn.disabled = true;
-      caja.innerHTML = "<p style='color:#38bdf8;'>🎬 Dando vida a tu foto con IA... Esto tarda entre 30 y 60 segundos, no cierres la pantalla.</p>";
+      caja.innerHTML = "<p style='color:#38bdf8;'>📤 Subiendo foto al motor de video IA...</p>";
 
       try {
-        const resp = await fetch('/api/animar', {
+        const respInicio = await fetch('/api/animar', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             tipo: 'video',
+            accion: 'iniciar',
             imagenBase64: fotoComprimidaBase64,
             prompt: `${movimiento}, realistic motion, smooth natural movement, high quality`
           })
         });
 
-        const data = await resp.json();
-        if (!resp.ok) throw new Error(data.error || "Error al animar la foto");
+        const datosInicio = await respInicio.json();
+        if (!respInicio.ok) throw new Error(datosInicio.error || "Error al iniciar video");
 
-        caja.innerHTML = `
-          <video src="${data.resultado}" controls autoplay loop playsinline></video>
-          <a href="${data.resultado}" target="_blank" download="video-animado-ia.mp4" class="btn-descargar">⬇️ DESCARGAR VIDEO MP4</a>
-        `;
+        let segundos = 0;
+        while (segundos < 180) {
+          segundos += 6;
+          caja.innerHTML = '<p style="color:#38bdf8;">🎬 Generando movimiento real... (' + segundos + 's)<br><span style="font-size:12px;color:#94a3b8;">No cierres esta ventana</span></p>';
+
+          const respEstado = await fetch('/api/animar', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              tipo: 'video',
+              accion: 'revisar',
+              sessionHash: datosInicio.sessionHash,
+              apiPrefix: datosInicio.apiPrefix,
+              replica: datosInicio.replica
+            })
+          });
+
+          const datosEstado = await respEstado.json();
+          if (datosEstado.estado === 'error') throw new Error(datosEstado.error);
+          if (datosEstado.estado === 'listo') {
+            caja.innerHTML = '<video src="' + datosEstado.resultado + '" controls autoplay loop playsinline></video><a href="' + datosEstado.resultado + '" target="_blank" download="video-animado-ia.mp4" class="btn-descargar">⬇️ DESCARGAR VIDEO MP4</a>';
+            btn.disabled = false;
+            return;
+          }
+        }
+        throw new Error("El servidor tardó demasiado. Intenta de nuevo.");
+
       } catch (err) {
-        caja.innerHTML = `<p style='color:#f87171; font-size:13px;'>⚠️ ${err.message}</p>`;
+        caja.innerHTML = '<p style="color:#f87171; font-size:13px;">⚠️ ' + err.message + '</p>';
       } finally {
         btn.disabled = false;
       }
@@ -230,3 +246,4 @@
   </script>
 </body>
 </html>
+
