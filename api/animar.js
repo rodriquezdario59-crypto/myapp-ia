@@ -16,10 +16,12 @@ export default async function handler(req, res) {
       return res.status(500).json({ error: "Falta configurar HF_TOKEN en Vercel." });
     }
 
+    const base = "https://router.huggingface.co";
+
     // 1. GENERACIÓN DE IMAGEN NÍTIDA (FLUX.1-schnell)
     if (tipo === 'imagen') {
       const response = await fetch(
-        "https://huggingface.co",
+        base + "/hf-inference/models/black-forest-labs/FLUX.1-schnell",
         {
           headers: {
             Authorization: `Bearer ${HF_TOKEN}`,
@@ -42,7 +44,7 @@ export default async function handler(req, res) {
 
     // 2. ANIMACIÓN REAL DE FOTO A VIDEO (Image-to-Video)
     const response = await fetch(
-      "https://huggingface.co",
+      base + "/fal-ai/fal-ai/wan-i2v",
       {
         headers: {
           Authorization: `Bearer ${HF_TOKEN}`,
@@ -58,7 +60,7 @@ export default async function handler(req, res) {
 
     if (!response.ok) {
       const errTxt = await response.text();
-      throw new Error(`El servidor de video está ocupado o sin cuota gratuita: ${errTxt}`);
+      throw new Error(`Error en motor de video: ${errTxt}`);
     }
 
     const data = await response.json();
