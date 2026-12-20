@@ -43,7 +43,8 @@ module.exports = async function handler(req, res) {
     // 2. VIDEO: PASO A (INICIAR EN VERCEL)
     if (accion === 'iniciar') {
       const urlSpaceVid = "https://" + "zerogpu-aoti-wan2-2-fp8da-aoti-faster" + ".hf.space";
-      const cfgResp = await fetch(urlSpaceVid + "/config", { headers: { Authorization: "Bearer " + HF_TOKEN } });
+      const cfgResp = await fetch(urlSpaceVid + "/config", { headers: { Authorization: "Bearer " + HF_TOKEN }, signal: AbortSignal.timeout(15000) });
+
       if (!cfgResp.ok) throw new Error("El servidor de video está reiniciando. Intenta en 1 minuto.");
 
       const cfg = await cfgResp.json();
