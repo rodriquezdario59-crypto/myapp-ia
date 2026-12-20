@@ -209,45 +209,58 @@
         const datos = await respInicio.json();
         if (!respInicio.ok) throw new Error(datos.error || "Error al iniciar video");
 
-        caja.innerHTML = "<p style='color:#38bdf8;'>⏳ En fila de tarjeta gráfica... Esperando turno en vivo...</p>";
+                caja.innerHTML = "<p style='color:#38bdf8;'>⏳ En fila de tarjeta gráfica... Esperando turno en vivo...</p>";
 
-        const streamResp = await fetch(datos.streamUrl, {
-          headers: { Authorization: "Bearer " + datos.token }
-        });
+        let intentos = 0;
+        while (intentos < 15) {
+          intentos++;
+          try {
+            const streamResp = await fetch(datos.streamUrl, {
+              headers: { Authorization: "Bearer " + datos.token }
+            });
 
-        const reader = streamResp.body.getReader();
-        const decoder = new TextDecoder();
-        let acumulado = "";
+            const reader = streamResp.body.getReader();
+            const decoder = new TextDecoder();
+            let acumulado = "";
 
-        while (true) {
-          const { done, value } = await reader.read();
-          if (done) break;
-          acumulado += decoder.decode(value, { stream: true });
+            while (true) {
+              const { done, value } = await reader.read();
+              if (done) break;
+              acumulado += decoder.decode(value, { stream: true });
 
-          if (acumulado.includes('"msg":"estimation"')) {
-            const cola = acumulado.match(/"rank":(\d+)/g);
-            if (cola) {
-              const ultimoPuesto = cola[cola.length - 1].replace('"rank":', '');
-              caja.innerHTML = '<p style="color:#38bdf8;">⏳ Puesto en fila: ' + (Number(ultimoPuesto) + 1) + '<br><span style="font-size:12px;color:#94a3b8;">Procesando en tarjeta gráfica gratuita, no cierres la pantalla...</span></p>';
+              if (acumulado.includes('"msg":"estimation"')) {
+                const cola = acumulado.match(/"rank":(\d+)/g);
+                if (cola) {
+                  const ultimoPuesto = cola[cola.length - 1].replace('"rank":', '');
+                  caja.innerHTML = '<p style="color:#38bdf8;">⏳ Puesto en fila: ' + (Number(ultimoPuesto) + 1) + '<br><span style="font-size:12px;color:#94a3b8;">Procesando en tarjeta gráfica gratuita, no cierres la pantalla...</span></p>';
+                }
+              }
+
+              if (acumulado.includes('"msg":"process_starts"')) {
+                caja.innerHTML = '<p style="color:#38bdf8;">🎬 ¡Tu turno llegó! Creando el video en movimiento...</p>';
+              }
+
+              if (acumulado.includes("exceeded your ZeroGPU")) {
+                throw new Error("Agotaste tu cuota gratuita diaria de ZeroGPU en Hugging Face.");
+              }
+
+              if (acumulado.includes('"msg":"process_completed"') && acumulado.includes('"success":false')) {
+                throw new Error("El servidor gratuito tuvo un fallo interno al crear el video. Intenta con otra frase.");
+              }
+
+              const coincidencia = acumulado.match(/"url":\s*"([^"]+\.mp4[^"]*)"/);
+              if (coincidencia) {
+                caja.innerHTML = '<video src="' + coincidencia[1] + '" controls autoplay loop playsinline></video><a href="' + coincidencia[1] + '" target="_blank" download="video-animado-ia.mp4" class="btn-descargar">⬇️ DESCARGAR VIDEO MP4</a>';
+                btn.disabled = false;
+                return;
+              }
             }
+          } catch (eStream) {
+            if (eStream.message.includes("ZeroGPU") || eStream.message.includes("fallo interno")) throw eStream;
           }
-
-          if (acumulado.includes('"msg":"process_starts"')) {
-            caja.innerHTML = '<p style="color:#38bdf8;">🎬 ¡Tu turno llegó! Creando el video en movimiento...</p>';
-          }
-
-          if (acumulado.includes("exceeded your ZeroGPU")) {
-            throw new Error("Agotaste tu cuota gratuita diaria de ZeroGPU en Hugging Face.");
-          }
-
-          const coincidencia = acumulado.match(/"url":\s*"([^"]+\.mp4[^"]*)"/);
-          if (coincidencia) {
-            caja.innerHTML = '<video src="' + coincidencia[1] + '" controls autoplay loop playsinline></video><a href="' + coincidencia[1] + '" target="_blank" download="video-animado-ia.mp4" class="btn-descargar">⬇️ DESCARGAR VIDEO MP4</a>';
-            btn.disabled = false;
-            return;
-          }
+          await new Promise(r => setTimeout(r, 3000));
         }
-        throw new Error("La conexión se cerró antes de terminar. Intenta de nuevo.");
+        throw new Error("El servidor tardó demasiado en responder. Intenta de nuevo.");
 
       } catch (err) {
         caja.innerHTML = '<p style="color:#f87171; font-size:13px;">⚠️ ' + err.message + '</p>';
@@ -258,3 +271,4 @@
   </script>
 </body>
 </html>
+
