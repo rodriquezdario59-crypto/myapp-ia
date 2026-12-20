@@ -33,7 +33,11 @@ module.exports = async function handler(req, res) {
       const matchUrl = texto.match(/"url":\s*"([^"]+\.(?:webp|png|jpg|jpeg)[^"]*)"/);
       if (!matchUrl) throw new Error("No se recibió la imagen. Intenta otra vez.");
 
-      return res.status(200).json({ resultado: matchUrl[1] });
+            const imgResp = await fetch(matchUrl[1], { headers: { Authorization: "Bearer " + HF_TOKEN } });
+      const imgBuf = await imgResp.arrayBuffer();
+      const imgB64 = Buffer.from(imgBuf).toString('base64');
+      return res.status(200).json({ resultado: "data:image/webp;base64," + imgB64 });
+
     }
 
     // 2. VIDEO: PASO A (INICIAR EN WAN 2.2 FAST CON /call)
