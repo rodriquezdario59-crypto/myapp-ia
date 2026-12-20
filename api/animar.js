@@ -16,81 +16,61 @@ export default async function handler(req, res) {
       return res.status(500).json({ error: "Falta configurar HF_TOKEN en Vercel." });
     }
 
-    const base = "https://router.huggingface.co";
-
-    // 1. GENERACIÓN DE IMAGEN HD (Ruta oficial actual de Hugging Face Router)
+    // 1. CREAR IMAGEN HD GRATIS (Space ZeroGPU de FLUX.1-schnell)
     if (tipo === 'imagen') {
-      const endpoints = [
-        {
-          url: base + "/hf-inference/models/stabilityai/stable-diffusion-3-medium-diffusers",
-          body: { inputs: prompt },
-          tipoRespuesta: "bytes"
-        },
-        {
-          url: base + "/fal-ai/fal-ai/flux/schnell",
-          body: { prompt: prompt, image_size: "square_hd" },
-          tipoRespuesta: "json_url"
-        },
-        {
-          url: base + "/nebius/v1/images/generations",
-          body: { model: "black-forest-labs/FLUX.1-dev", prompt: prompt, response_format: "b64_json" },
-          tipoRespuesta: "json_b64"
-        }
-      ];
+      const urlSpaceImg = "https://black-forest-labs-flux-1-schnell.hf.space";
 
-      let ultimoError = "";
-      for (const ep of endpoints) {
-        const response = await fetch(ep.url, {
-          headers: {
-            Authorization: `Bearer ${HF_TOKEN}`,
-            "Content-Type": "application/json",
-          },
-          method: "POST",
-          body: JSON.stringify(ep.body),
-        });
+      const joinResp = await fetch(urlSpaceImg + "/gradio_api/call/infer", {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${HF_TOKEN}`,
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+          data: [prompt, 0, true, 1024, 1024, 4]
+        })
+      });
 
-        if (response.ok) {
-          if (ep.tipoRespuesta === "bytes") {
-            const buffer = await response.arrayBuffer();
-            const base64Img = Buffer.from(buffer).toString('base64');
-            return res.status(200).json({ resultado: `data:image/jpeg;base64,${base64Img}` });
-          } else if (ep.tipoRespuesta === "json_b64") {
-            const json = await response.json();
-            const b64 = json.data?.[0]?.b64_json;
-            if (b64) return res.status(200).json({ resultado: `data:image/jpeg;base64,${b64}` });
-          } else if (ep.tipoRespuesta === "json_url") {
-            const json = await response.json();
-            const imgUrl = json.images?.[0]?.url || json.url;
-            if (imgUrl) return res.status(200).json({ resultado: imgUrl });
-          }
-        } else {
-          ultimoError = await response.text();
-        }
+      if (!joinResp.ok) {
+        const err = await joinResp.text();
+        throw new Error(`El servidor gratuito FLUX está ocupado: ${err}`);
       }
-      throw new Error(`No se pudo generar imagen: ${ultimoError}`);
+
+      const { event_id } = await joinResp.json();
+      const streamResp = await fetch(urlSpaceImg + `/gradio_api/call/infer/${event_id}`, {
+        headers: { Authorization: `Bearer ${HF_TOKEN}` }
+      });
+      const textoStream = await streamResp.text();
+
+      const matchUrl = textoStream.match(/"url":\s*"([^"]+\.(?:webp|png|jpg|jpeg)[^"]*)"/);
+      if (!matchUrl) {
+        throw new Error("El servidor gratuito FLUX tardó demasiado o agotó tu cuota diaria de ZeroGPU.");
+      }
+
+      return res.status(200).json({ resultado: matchUrl[1] });
     }
 
-    // 2. ANIMACIÓN REAL DE FOTO A VIDEO (Hugging Face ZeroGPU Space)
-    const spaceUrl = "https://wangfuyun-animatelcm-svd.hf.space";
+    // 2. ANIMAR FOTO REAL GRATIS (Space ZeroGPU de AnimateLCM-SVD)
+    const urlSpaceVid = "https://wangfuyun-animatelcm-svd.hf.space";
     const base64Limpio = imagenBase64.split(',')[1];
     const imgBuffer = Buffer.from(base64Limpio, 'base64');
 
     const formData = new FormData();
     formData.append('files', new Blob([imgBuffer], { type: 'image/jpeg' }), 'foto.jpg');
 
-    const uploadResp = await fetch(spaceUrl + "/gradio_api/upload", {
+    const uploadResp = await fetch(urlSpaceVid + "/gradio_api/upload", {
       method: "POST",
       headers: { Authorization: `Bearer ${HF_TOKEN}` },
       body: formData
     });
 
     if (!uploadResp.ok) {
-      throw new Error("El servidor gratuito de video está saturado. Intenta de nuevo en unos segundos.");
+      throw new Error("No se pudo subir la foto al servidor de video. Intenta en unos segundos.");
     }
     const archivosSubidos = await uploadResp.json();
     const rutaRemota = archivosSubidos[0];
 
-    const joinResp = await fetch(spaceUrl + "/gradio_api/call/video_gen", {
+    const joinResp = await fetch(urlSpaceVid + "/gradio_api/call/video_gen", {
       method: "POST",
       headers: {
         Authorization: `Bearer ${HF_TOKEN}`,
@@ -112,7 +92,7 @@ export default async function handler(req, res) {
     }
     const { event_id } = await joinResp.json();
 
-    const streamResp = await fetch(spaceUrl + `/gradio_api/call/video_gen/${event_id}`, {
+    const streamResp = await fetch(urlSpaceVid + `/gradio_api/call/video_gen/${event_id}`, {
       headers: { Authorization: `Bearer ${HF_TOKEN}` }
     });
     const textoStream = await streamResp.text();
