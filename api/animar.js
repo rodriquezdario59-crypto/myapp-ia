@@ -18,46 +18,50 @@ export default async function handler(req, res) {
 
     const base = "https://router.huggingface.co";
 
-    // 1. GENERACIÓN DE IMAGEN HD (Proveedores activos de FLUX.1)
+    // 1. GENERACIÓN DE IMAGEN HD (Ruta oficial actual de Hugging Face Router)
     if (tipo === 'imagen') {
-      const proveedores = [
+      const endpoints = [
         {
-          url: base + "/together/v1/images/generations",
-          body: { model: "black-forest-labs/FLUX.1-schnell-Free", prompt, n: 1, response_format: "b64_json" },
-          esJson: true
+          url: base + "/hf-inference/models/stabilityai/stable-diffusion-3-medium-diffusers",
+          body: { inputs: prompt },
+          tipoRespuesta: "bytes"
+        },
+        {
+          url: base + "/fal-ai/fal-ai/flux/schnell",
+          body: { prompt: prompt, image_size: "square_hd" },
+          tipoRespuesta: "json_url"
         },
         {
           url: base + "/nebius/v1/images/generations",
-          body: { model: "black-forest-labs/FLUX.1-schnell", prompt, response_format: "b64_json" },
-          esJson: true
-        },
-        {
-          url: base + "/hf-inference/models/stabilityai/stable-diffusion-xl-base-1.0",
-          body: { inputs: prompt },
-          esJson: false
+          body: { model: "black-forest-labs/FLUX.1-dev", prompt: prompt, response_format: "b64_json" },
+          tipoRespuesta: "json_b64"
         }
       ];
 
       let ultimoError = "";
-      for (const p of proveedores) {
-        const response = await fetch(p.url, {
+      for (const ep of endpoints) {
+        const response = await fetch(ep.url, {
           headers: {
             Authorization: `Bearer ${HF_TOKEN}`,
             "Content-Type": "application/json",
           },
           method: "POST",
-          body: JSON.stringify(p.body),
+          body: JSON.stringify(ep.body),
         });
 
         if (response.ok) {
-          if (p.esJson) {
-            const json = await response.json();
-            const b64 = json.data?.[0]?.b64_json;
-            if (b64) return res.status(200).json({ resultado: `data:image/jpeg;base64,${b64}` });
-          } else {
+          if (ep.tipoRespuesta === "bytes") {
             const buffer = await response.arrayBuffer();
             const base64Img = Buffer.from(buffer).toString('base64');
             return res.status(200).json({ resultado: `data:image/jpeg;base64,${base64Img}` });
+          } else if (ep.tipoRespuesta === "json_b64") {
+            const json = await response.json();
+            const b64 = json.data?.[0]?.b64_json;
+            if (b64) return res.status(200).json({ resultado: `data:image/jpeg;base64,${b64}` });
+          } else if (ep.tipoRespuesta === "json_url") {
+            const json = await response.json();
+            const imgUrl = json.images?.[0]?.url || json.url;
+            if (imgUrl) return res.status(200).json({ resultado: imgUrl });
           }
         } else {
           ultimoError = await response.text();
@@ -80,7 +84,9 @@ export default async function handler(req, res) {
       body: formData
     });
 
-    if (!uploadResp.ok) throw new Error("El servidor gratuito de video está saturado en este momento. Intenta en unos segundos.");
+    if (!uploadResp.ok) {
+      throw new Error("El servidor gratuito de video está saturado. Intenta de nuevo en unos segundos.");
+    }
     const archivosSubidos = await uploadResp.json();
     const rutaRemota = archivosSubidos[0];
 
@@ -101,7 +107,9 @@ export default async function handler(req, res) {
       })
     });
 
-    if (!joinResp.ok) throw new Error("No se pudo iniciar la cola de video en ZeroGPU.");
+    if (!joinResp.ok) {
+      throw new Error("No se pudo iniciar la cola de video en ZeroGPU.");
+    }
     const { event_id } = await joinResp.json();
 
     const streamResp = await fetch(spaceUrl + `/gradio_api/call/video_gen/${event_id}`, {
