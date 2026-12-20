@@ -112,7 +112,7 @@
       <p style="color:#64748b; font-size: 14px;">Aquí aparecerá tu imagen o video generado</p>
     </div>
   </div>
-  <script>
+    <script>
     let fotoComprimidaBase64 = null;
 
     function cambiarPestana(tipo) {
@@ -131,7 +131,7 @@
         const img = new Image();
         img.onload = function() {
           const canvas = document.createElement('canvas');
-          const maxLado = 512;
+          const maxLado = 384;
           let w = img.width;
           let h = img.height;
           if (w > h && w > maxLado) { h = Math.round(h * maxLado / w); w = maxLado; }
@@ -142,7 +142,7 @@
           const ctx = canvas.getContext('2d');
           ctx.drawImage(img, 0, 0, w, h);
 
-          fotoComprimidaBase64 = canvas.toDataURL('image/jpeg', 0.85);
+          fotoComprimidaBase64 = canvas.toDataURL('image/jpeg', 0.75);
           const preview = document.getElementById('vistaPrevia');
           preview.src = fotoComprimidaBase64;
           preview.style.display = 'block';
@@ -162,15 +162,16 @@
       const btn = document.getElementById('btnGenImg');
 
       btn.disabled = true;
-      caja.innerHTML = "<p style='color:#38bdf8;'>⏳ Creando imagen con FLUX.1 (10-15 segundos)...</p>";
+      caja.innerHTML = "<p style='color:#38bdf8;'>⏳ Creando imagen con estilo elegido (10-15s)...</p>";
 
       try {
+        const promptFinal = estilo + ", " + texto + ", masterpiece, high quality";
         const resp = await fetch('/api/animar', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             tipo: 'imagen',
-            prompt: `${texto}, ${estilo}`
+            prompt: promptFinal
           })
         });
 
@@ -184,7 +185,7 @@
         btn.disabled = false;
       }
     }
-        async function generarVideoReal() {
+            async function generarVideoReal() {
       if (!fotoComprimidaBase64) return alert("Primero toca el recuadro azul para subir una foto.");
       const movimiento = document.getElementById('textoVid').value.trim();
       if (!movimiento) return alert("Escribe qué movimiento quieres que haga la foto.");
@@ -193,77 +194,67 @@
       const btn = document.getElementById('btnGenVid');
 
       btn.disabled = true;
-      caja.innerHTML = "<p style='color:#38bdf8;'>📤 Subiendo foto al motor de video IA...</p>";
+      let segSubida = 0;
+      const relojSubida = setInterval(() => {
+        segSubida++;
+        caja.innerHTML = '<p style="color:#38bdf8;">📤 Enviando foto al motor de video... (' + segSubida + 's)</p>';
+      }, 1000);
 
       try {
+        const ctrl = new AbortController();
+        const tOut = setTimeout(() => ctrl.abort(), 25000);
+
         const respInicio = await fetch('/api/animar', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
+          signal: ctrl.signal,
           body: JSON.stringify({
             tipo: 'video',
+            accion: 'iniciar',
             imagenBase64: fotoComprimidaBase64,
-            prompt: `${movimiento}, realistic motion, smooth natural movement, high quality`
+            prompt: movimiento + ", realistic motion, smooth natural movement, high quality"
           })
         });
 
-        const datos = await respInicio.json();
+        clearTimeout(tOut);
+        clearInterval(relojSubida);
+
+        const textoInicio = await respInicio.text();
+        let datos;
+        try { datos = JSON.parse(textoInicio); } catch (e) { throw new Error("Respuesta inválida del servidor: " + textoInicio.slice(0, 60)); }
         if (!respInicio.ok) throw new Error(datos.error || "Error al iniciar video");
 
-                caja.innerHTML = "<p style='color:#38bdf8;'>⏳ En fila de tarjeta gráfica... Esperando turno en vivo...</p>";
+        let segundos = 0;
+        while (segundos < 300) {
+          segundos += 25;
+          caja.innerHTML = '<p style="color:#38bdf8;">🎬 Procesando movimiento real... (' + segundos + 's)<br><span style="font-size:12px;color:#94a3b8;">No cierres esta ventana</span></p>';
 
-        let intentos = 0;
-        while (intentos < 15) {
-          intentos++;
-          try {
-            const streamResp = await fetch(datos.streamUrl, {
-              headers: { Authorization: "Bearer " + datos.token }
-            });
+          const respRev = await fetch('/api/animar', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              tipo: 'video',
+              accion: 'revisar',
+              streamUrl: datos.streamUrl,
+              replica: datos.replica
+            })
+          });
 
-            const reader = streamResp.body.getReader();
-            const decoder = new TextDecoder();
-            let acumulado = "";
+          const est = await respRev.json();
+          if (!respRev.ok || est.estado === 'error') throw new Error(est.error || "Error en el servidor");
 
-            while (true) {
-              const { done, value } = await reader.read();
-              if (done) break;
-              acumulado += decoder.decode(value, { stream: true });
-
-              if (acumulado.includes('"msg":"estimation"')) {
-                const cola = acumulado.match(/"rank":(\d+)/g);
-                if (cola) {
-                  const ultimoPuesto = cola[cola.length - 1].replace('"rank":', '');
-                  caja.innerHTML = '<p style="color:#38bdf8;">⏳ Puesto en fila: ' + (Number(ultimoPuesto) + 1) + '<br><span style="font-size:12px;color:#94a3b8;">Procesando en tarjeta gráfica gratuita, no cierres la pantalla...</span></p>';
-                }
-              }
-
-              if (acumulado.includes('"msg":"process_starts"')) {
-                caja.innerHTML = '<p style="color:#38bdf8;">🎬 ¡Tu turno llegó! Creando el video en movimiento...</p>';
-              }
-
-              if (acumulado.includes("exceeded your ZeroGPU")) {
-                throw new Error("Agotaste tu cuota gratuita diaria de ZeroGPU en Hugging Face.");
-              }
-
-              if (acumulado.includes('"msg":"process_completed"') && acumulado.includes('"success":false')) {
-                throw new Error("El servidor gratuito tuvo un fallo interno al crear el video. Intenta con otra frase.");
-              }
-
-              const coincidencia = acumulado.match(/"url":\s*"([^"]+\.mp4[^"]*)"/);
-              if (coincidencia) {
-                caja.innerHTML = '<video src="' + coincidencia[1] + '" controls autoplay loop playsinline></video><a href="' + coincidencia[1] + '" target="_blank" download="video-animado-ia.mp4" class="btn-descargar">⬇️ DESCARGAR VIDEO MP4</a>';
-                btn.disabled = false;
-                return;
-              }
-            }
-          } catch (eStream) {
-            if (eStream.message.includes("ZeroGPU") || eStream.message.includes("fallo interno")) throw eStream;
+          if (est.estado === 'listo') {
+            caja.innerHTML = '<video src="' + est.resultado + '" controls autoplay loop playsinline></video><a href="' + est.resultado + '" download="video-animado-ia.mp4" class="btn-descargar">⬇️ DESCARGAR VIDEO MP4</a>';
+            btn.disabled = false;
+            return;
           }
-          await new Promise(r => setTimeout(r, 3000));
         }
-        throw new Error("El servidor tardó demasiado en responder. Intenta de nuevo.");
+        throw new Error("El servidor tardó más de 5 minutos. Intenta de nuevo.");
 
       } catch (err) {
-        caja.innerHTML = '<p style="color:#f87171; font-size:13px;">⚠️ ' + err.message + '</p>';
+        clearInterval(relojSubida);
+        const msg = err.name === 'AbortError' ? "La subida tardó más de 25s. Revisa tu conexión o intenta de nuevo." : err.message;
+        caja.innerHTML = '<p style="color:#f87171; font-size:13px;">⚠️ ' + msg + '</p>';
       } finally {
         btn.disabled = false;
       }
@@ -271,4 +262,3 @@
   </script>
 </body>
 </html>
-
