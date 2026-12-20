@@ -1,0 +1,906 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0b1120">
+  <meta name="description" content="Crea imágenes con IA y anima tus fotos desde tu navegador.">
+  <title>Myapp - AI Image &amp; Motion Studio</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --background: #0b1120;
+      --card: #1e293b;
+      --card-light: #263449;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --cyan: #22d3ee;
+      --purple: #a855f7;
+      --border: rgba(148, 163, 184, .17);
+      --danger: #fda4af;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background:
+        radial-gradient(ellipse at 50% -18%, rgba(34, 211, 238, .12), transparent 46%),
+        var(--background);
+      color: var(--text);
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    button, input, select, textarea { font: inherit; }
+    button { -webkit-tap-highlight-color: transparent; }
+
+    .app {
+      width: min(100% - 32px, 680px);
+      margin: 0 auto;
+      padding: 28px 0 calc(40px + env(safe-area-inset-bottom));
+    }
+
+    header { text-align: center; margin-bottom: 24px; }
+
+    .brand-mark {
+      display: inline-grid;
+      width: 48px;
+      height: 48px;
+      margin-bottom: 12px;
+      place-items: center;
+      border: 1px solid rgba(34, 211, 238, .25);
+      border-radius: 16px;
+      background: linear-gradient(145deg, rgba(34, 211, 238, .18), rgba(168, 85, 247, .18));
+      color: var(--cyan);
+      font-size: 24px;
+      box-shadow: 0 8px 28px rgba(34, 211, 238, .08);
+    }
+
+    h1 { margin: 0; font-size: clamp(23px, 6vw, 30px); letter-spacing: -.7px; }
+    .subtitle { margin: 7px 0 0; color: var(--muted); font-size: 14px; }
+
+    .tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      padding: 5px;
+      margin: 0 0 16px;
+      border: 1px solid var(--border);
+      border-radius: 15px;
+      background: rgba(30, 41, 59, .76);
+    }
+
+    .tab {
+      min-height: 46px;
+      padding: 11px 8px;
+      border: 0;
+      border-radius: 11px;
+      background: transparent;
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 800;
+      letter-spacing: .45px;
+      cursor: pointer;
+      transition: background .2s, color .2s, box-shadow .2s;
+    }
+
+    .tab[aria-selected="true"] {
+      background: #334155;
+      color: #fff;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, .18);
+    }
+
+    .panel {
+      padding: 20px;
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      background: rgba(30, 41, 59, .94);
+      box-shadow: 0 16px 48px rgba(0, 0, 0, .2);
+    }
+
+    .panel[hidden] { display: none; }
+
+    .field { margin-bottom: 18px; }
+    label {
+      display: block;
+      margin-bottom: 8px;
+      color: #e2e8f0;
+      font-size: 13px;
+      font-weight: 700;
+    }
+
+    .hint { margin: -2px 0 9px; color: var(--muted); font-size: 12px; }
+
+    textarea, select, .file-picker {
+      width: 100%;
+      min-height: 48px;
+      padding: 12px 13px;
+      border: 1px solid rgba(148, 163, 184, .22);
+      border-radius: 12px;
+      outline: none;
+      background: #111c2e;
+      color: var(--text);
+      transition: border-color .2s, box-shadow .2s;
+    }
+
+    textarea { min-height: 112px; resize: vertical; line-height: 1.5; }
+    textarea::placeholder { color: #718096; }
+    select { cursor: pointer; }
+    textarea:focus, select:focus, .file-picker:focus-within {
+      border-color: var(--cyan);
+      box-shadow: 0 0 0 3px rgba(34, 211, 238, .11);
+    }
+
+    .two-columns { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+
+    .primary, .secondary, .download {
+      display: flex;
+      width: 100%;
+      min-height: 50px;
+      align-items: center;
+      justify-content: center;
+      gap: 9px;
+      padding: 13px 16px;
+      border: 0;
+      border-radius: 13px;
+      color: #fff;
+      font-size: 13px;
+      font-weight: 850;
+      letter-spacing: .45px;
+      cursor: pointer;
+      transition: transform .15s, filter .15s, opacity .15s;
+    }
+
+    .primary {
+      background: linear-gradient(105deg, #06b6d4, #6366f1 58%, #a855f7);
+      box-shadow: 0 8px 24px rgba(99, 102, 241, .24);
+    }
+
+    .secondary {
+      margin-top: 10px;
+      border: 1px solid rgba(34, 211, 238, .3);
+      background: rgba(34, 211, 238, .08);
+      color: #a5f3fc;
+    }
+
+    .primary:hover, .secondary:hover, .download:hover { filter: brightness(1.08); }
+    .primary:active, .secondary:active, .download:active { transform: scale(.99); }
+    button:disabled { cursor: wait; opacity: .65; }
+
+    .upload-box {
+      display: grid;
+      min-height: 150px;
+      place-items: center;
+      overflow: hidden;
+      border: 1px dashed rgba(148, 163, 184, .36);
+      border-radius: 14px;
+      background: #111c2e;
+    }
+
+    .upload-box img {
+      display: block;
+      max-width: 100%;
+      max-height: 290px;
+      object-fit: contain;
+    }
+
+    .upload-placeholder { padding: 22px 14px; color: var(--muted); text-align: center; }
+    .upload-placeholder .upload-icon { display: block; margin-bottom: 9px; color: var(--cyan); font-size: 27px; }
+
+    .file-picker {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-top: 10px;
+      padding: 7px 10px;
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    input[type="file"] { width: 100%; color: var(--muted); font-size: 12px; }
+    input[type="file"]::file-selector-button {
+      margin-right: 10px;
+      padding: 8px 10px;
+      border: 0;
+      border-radius: 8px;
+      background: #334155;
+      color: var(--text);
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .result-section { margin-top: 18px; }
+    .result-section[hidden] { display: none; }
+    .result-card {
+      overflow: hidden;
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      background: #111c2e;
+    }
+
+    .result-heading { padding: 16px 16px 0; font-size: 14px; font-weight: 800; }
+
+    .result-content {
+      display: grid;
+      min-height: 90px;
+      padding: 16px;
+      place-items: center;
+    }
+
+    .result-content img, .result-content video {
+      display: block;
+      width: 100%;
+      max-height: 520px;
+      border-radius: 10px;
+      background: #080d17;
+      object-fit: contain;
+    }
+
+    .loading-state { padding: 20px 10px; color: #cbd5e1; text-align: center; font-size: 13px; }
+    .spinner {
+      width: 29px;
+      height: 29px;
+      margin: 0 auto 12px;
+      border: 3px solid rgba(148, 163, 184, .2);
+      border-top-color: var(--cyan);
+      border-radius: 50%;
+      animation: spin .8s linear infinite;
+    }
+
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .progress-track { height: 5px; margin: 12px 0 0; overflow: hidden; border-radius: 8px; background: #334155; }
+    .progress-bar {
+      width: 35%;
+      height: 100%;
+      border-radius: inherit;
+      background: linear-gradient(90deg, var(--cyan), var(--purple));
+      animation: progress 1.4s ease-in-out infinite;
+    }
+
+    @keyframes progress { 0% { transform: translateX(-120%); } 100% { transform: translateX(390%); } }
+
+    .error-message {
+      margin: 14px 0 0;
+      padding: 11px 12px;
+      border: 1px solid rgba(251, 113, 133, .25);
+      border-radius: 11px;
+      background: rgba(127, 29, 29, .2);
+      color: var(--danger);
+      font-size: 13px;
+      line-height: 1.45;
+    }
+
+    .error-message[hidden] { display: none; }
+
+    .download {
+      margin-top: 12px;
+      background: #263449;
+      color: #e2e8f0;
+    }
+
+    .download[hidden] { display: none; }
+    .footer-note { margin: 14px 2px 0; color: #718096; font-size: 11px; line-height: 1.5; }
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+
+    @media (max-width: 430px) {
+      .app { width: min(100% - 22px, 680px); padding-top: 20px; }
+      .panel { padding: 16px; }
+      .two-columns { gap: 9px; }
+      .tab { font-size: 11px; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; scroll-behavior: auto !important; }
+    }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <header>
+      <div class="brand-mark" aria-hidden="true">✦</div>
+      <h1>Myapp <span style="color:#67e8f9">Studio</span></h1>
+      <p class="subtitle">AI Image &amp; Motion Studio</p>
+    </header>
+
+    <nav class="tabs" role="tablist" aria-label="Herramientas">
+      <button class="tab" id="tab-image" role="tab" aria-selected="true" aria-controls="panel-image">CREAR IMAGEN</button>
+      <button class="tab" id="tab-motion" role="tab" aria-selected="false" aria-controls="panel-motion">ANIMAR FOTO</button>
+    </nav>
+
+    <section class="panel" id="panel-image" role="tabpanel" aria-labelledby="tab-image">
+      <form id="image-form">
+        <div class="field">
+          <label for="image-prompt">Describe la escena</label>
+          <textarea id="image-prompt" maxlength="1200" placeholder="Ej.: Una cabaña acogedora en un bosque de pinos al atardecer..." required></textarea>
+        </div>
+
+        <div class="two-columns">
+          <div class="field">
+            <label for="image-model">Motor IA</label>
+            <select id="image-model">
+              <option value="flux">flux (Alta Calidad)</option>
+              <option value="flux-realism">flux-realism (Realismo)</option>
+              <option value="turbo">turbo (Rápido)</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="image-style">Estilo creativo</label>
+            <select id="image-style">
+              <option value="">Natural</option>
+              <option value="cinematic, dramatic lighting, film still">Cinematográfico</option>
+              <option value="anime illustration, vibrant colors">Anime</option>
+              <option value="8k, professional photography, highly detailed">Fotografía 8k</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="image-format">Formato de imagen</label>
+          <select id="image-format">
+            <option value="1024,1024">1:1 Cuadrado 1024x1024</option>
+            <option value="768,1344">9:16 Vertical 768x1344</option>
+            <option value="1344,768">16:9 Horizontal 1344x768</option>
+          </select>
+        </div>
+
+        <button class="primary" type="submit" id="generate-image">
+          <span aria-hidden="true">✦</span> GENERAR IMAGEN
+        </button>
+      </form>
+    </section>
+
+    <section class="panel" id="panel-motion" role="tabpanel" aria-labelledby="tab-motion" hidden>
+      <form id="motion-form">
+        <div class="field">
+          <label for="photo-file">Foto para animar</label>
+          <div class="upload-box" id="preview-box">
+            <div class="upload-placeholder" id="preview-placeholder">
+              <span class="upload-icon" aria-hidden="true">＋</span>
+              Elige una foto de tu celular para ver la vista previa
+            </div>
+            <img id="photo-preview" alt="Vista previa de la foto seleccionada" hidden>
+          </div>
+          <div class="file-picker">
+            <input id="photo-file" type="file" accept="image/*" aria-label="Selecciona una foto" required>
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="motion-prompt">Describe el movimiento</label>
+          <textarea id="motion-prompt" maxlength="500" placeholder="Ej.: La cámara se acerca lentamente mientras el cabello se mueve con el viento..." required></textarea>
+        </div>
+
+        <button class="primary" type="submit" id="animate-photo">
+          <span aria-hidden="true">▶</span> ANIMAR FOTO
+        </button>
+        <button class="secondary" type="button" id="animate-local">
+          CREAR ANIMACIÓN EN ESTE NAVEGADOR
+        </button>
+        <p class="footer-note">Primero se intentará generar el video con Hugging Face. Si el servicio está ocupado o no disponible, puedes crear una animación de cámara descargable directamente en el navegador.</p>
+      </form>
+    </section>
+
+    <section class="result-section" id="result-section" aria-live="polite" hidden>
+      <div class="result-card">
+        <div class="result-heading" id="result-heading">Resultado</div>
+        <div class="result-content" id="result-content"></div>
+      </div>
+      <button class="download" id="download-result" type="button" hidden>↓ &nbsp; DESCARGAR RESULTADO</button>
+    </section>
+
+    <div class="error-message" id="error-message" role="alert" hidden></div>
+  </main>
+
+  <script>
+    (() => {
+      "use strict";
+
+      const $ = (selector) => document.querySelector(selector);
+      const imageForm = $("#image-form");
+      const motionForm = $("#motion-form");
+      const resultSection = $("#result-section");
+      const resultContent = $("#result-content");
+      const resultHeading = $("#result-heading");
+      const errorMessage = $("#error-message");
+      const downloadButton = $("#download-result");
+
+      let selectedPhoto = null;
+      let previewUrl = null;
+      let resultBlob = null;
+      let resultFilename = "myapp-result";
+      let animationFrame = 0;
+
+      $("#tab-image").addEventListener("click", () => selectTab("image"));
+      $("#tab-motion").addEventListener("click", () => selectTab("motion"));
+
+      function selectTab(name) {
+        const imageSelected = name === "image";
+        $("#tab-image").setAttribute("aria-selected", String(imageSelected));
+        $("#tab-motion").setAttribute("aria-selected", String(!imageSelected));
+        $("#panel-image").hidden = !imageSelected;
+        $("#panel-motion").hidden = imageSelected;
+        clearError();
+      }
+
+      function clearError() {
+        errorMessage.textContent = "";
+        errorMessage.hidden = true;
+      }
+
+      function showError(message) {
+        errorMessage.textContent = message;
+        errorMessage.hidden = false;
+      }
+
+      function setLoading(message, heading = "Procesando") {
+        resultSection.hidden = false;
+        resultHeading.textContent = heading;
+        resultContent.innerHTML = "";
+        const loading = document.createElement("div");
+        loading.className = "loading-state";
+        loading.innerHTML = '<div class="spinner" aria-hidden="true"></div>';
+        const text = document.createElement("div");
+        text.textContent = message;
+        loading.append(text);
+        const track = document.createElement("div");
+        track.className = "progress-track";
+        track.innerHTML = '<div class="progress-bar"></div>';
+        loading.append(track);
+        resultContent.append(loading);
+        downloadButton.hidden = true;
+        resultBlob = null;
+      }
+
+      function setButtonBusy(button, busy, busyText) {
+        if (busy) {
+          button.dataset.originalText = button.innerHTML;
+          button.disabled = true;
+          button.textContent = busyText;
+        } else {
+          button.disabled = false;
+          if (button.dataset.originalText) {
+            button.innerHTML = button.dataset.originalText;
+            delete button.dataset.originalText;
+          }
+        }
+      }
+
+      function showBlobResult(blob, kind, filename, heading) {
+        resultBlob = blob;
+        resultFilename = filename;
+        resultSection.hidden = false;
+        resultHeading.textContent = heading;
+        resultContent.innerHTML = "";
+        const url = URL.createObjectURL(blob);
+        const media = document.createElement(kind === "video" ? "video" : "img");
+        media.src = url;
+        if (kind === "video") {
+          media.controls = true;
+          media.playsInline = true;
+          media.preload = "metadata";
+        } else {
+          media.alt = "Imagen generada";
+        }
+        resultContent.append(media);
+        downloadButton.hidden = false;
+      }
+
+      function showRemoteImage(url) {
+        resultSection.hidden = false;
+        resultHeading.textContent = "Imagen generada";
+        resultContent.innerHTML = "";
+        const image = document.createElement("img");
+        image.src = url;
+        image.alt = "Imagen generada";
+        image.onload = async () => {
+          try {
+            const response = await fetch(url);
+            if (!response.ok) throw new Error("No se pudo descargar la imagen.");
+            showBlobResult(await response.blob(), "image", "myapp-imagen.png", "Imagen generada");
+          } catch {
+            resultContent.replaceChildren(image);
+            resultBlob = null;
+            resultFilename = "myapp-imagen.png";
+            downloadButton.hidden = false;
+          }
+        };
+        image.onerror = () => showError("No se pudo cargar la imagen generada. Inténtalo de nuevo.");
+        resultContent.append(image);
+        downloadButton.hidden = true;
+      }
+
+      $("#download-result").addEventListener("click", async () => {
+        if (!resultBlob) {
+          const image = resultContent.querySelector("img");
+          if (image && image.src) {
+            try {
+              const response = await fetch(image.src);
+              if (!response.ok) throw new Error();
+              resultBlob = await response.blob();
+            } catch {
+              showError("El navegador no pudo descargar el resultado. Mantén pulsada la imagen para guardarla.");
+              return;
+            }
+          }
+        }
+        if (!resultBlob) return;
+        const url = URL.createObjectURL(resultBlob);
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = resultFilename;
+        link.rel = "noopener";
+        document.body.append(link);
+        link.click();
+        link.remove();
+        window.setTimeout(() => URL.revokeObjectURL(url), 60000);
+      });
+
+      imageForm.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        clearError();
+        const prompt = $("#image-prompt").value.trim();
+        if (!prompt) {
+          showError("Escribe una descripción para generar tu imagen.");
+          $("#image-prompt").focus();
+          return;
+        }
+
+        const button = $("#generate-image");
+        setButtonBusy(button, true, "GENERANDO...");
+        setLoading("Estamos creando tu imagen. Esto puede tardar un momento.", "Generando imagen");
+
+        try {
+          const style = $("#image-style").value;
+          const fullPrompt = style ? `${prompt}, ${style}` : prompt;
+          const [width, height] = $("#image-format").value.split(",");
+          const model = $("#image-model").value;
+          const seed = Math.floor(Math.random() * 2147483647);
+          const url = `https://image.pollinations.ai/prompt/${encodeURIComponent(fullPrompt)}?model=${encodeURIComponent(model)}&width=${width}&height=${height}&nologo=true&seed=${seed}`;
+          const response = await fetch(url);
+          if (!response.ok) throw new Error(`El servicio respondió con el error ${response.status}.`);
+          const blob = await response.blob();
+          if (!blob.type.startsWith("image/")) throw new Error("El servicio no devolvió una imagen válida.");
+          showBlobResult(blob, "image", "myapp-imagen.png", "Imagen generada");
+        } catch (error) {
+          showError(error instanceof TypeError
+            ? "No se pudo conectar con el servicio de imágenes. Revisa tu conexión e inténtalo de nuevo."
+            : `No se pudo generar la imagen. ${error.message || "Inténtalo de nuevo."}`);
+          resultSection.hidden = true;
+        } finally {
+          setButtonBusy(button, false);
+        }
+      });
+
+      $("#photo-file").addEventListener("change", (event) => {
+        clearError();
+        const file = event.target.files && event.target.files[0];
+        if (!file) return;
+        if (!file.type.startsWith("image/")) {
+          selectedPhoto = null;
+          showError("Selecciona un archivo de imagen válido.");
+          event.target.value = "";
+          return;
+        }
+        selectedPhoto = file;
+        if (previewUrl) URL.revokeObjectURL(previewUrl);
+        previewUrl = URL.createObjectURL(file);
+        $("#photo-preview").src = previewUrl;
+        $("#photo-preview").hidden = false;
+        $("#preview-placeholder").hidden = true;
+      });
+
+      motionForm.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        clearError();
+        if (!selectedPhoto) {
+          showError("Selecciona una foto antes de animarla.");
+          $("#photo-file").focus();
+          return;
+        }
+        const prompt = $("#motion-prompt").value.trim();
+        if (!prompt) {
+          showError("Describe el movimiento que quieres crear.");
+          $("#motion-prompt").focus();
+          return;
+        }
+
+        const button = $("#animate-photo");
+        setButtonBusy(button, true, "CONECTANDO...");
+        setLoading("Conectando con el servidor de animación de Hugging Face...", "Animando foto");
+
+        try {
+          const blob = await animateWithHuggingFace(selectedPhoto, prompt, (message) => {
+            const loadingText = resultContent.querySelector(".loading-state > div:nth-child(2)");
+            if (loadingText) loadingText.textContent = message;
+          });
+          showBlobResult(blob, "video", "myapp-animacion.webm", "Video generado");
+        } catch (error) {
+          setLoading("El servicio en la nube no está disponible. Puedes probar la animación local.", "Animación no disponible");
+          showError(`No se pudo generar el video en el servidor. ${error.message || "El servicio puede estar ocupado."} Usa la opción de animación local para crear un movimiento descargable en tu navegador.`);
+        } finally {
+          setButtonBusy(button, false);
+        }
+      });
+
+      async function animateWithHuggingFace(imageFile, motionText, onProgress) {
+        const space = "https://wangfuyun-animatelcm-svd.hf.space";
+        const apiInfoResponse = await fetch(`${space}/gradio_api/info`);
+        if (!apiInfoResponse.ok) throw new Error("No se pudo consultar la configuración del Space.");
+        const apiInfo = await apiInfoResponse.json();
+        const endpoint = chooseImageEndpoint(apiInfo);
+        if (!endpoint) throw new Error("El Space no publica un endpoint de animación compatible.");
+
+        onProgress("Subiendo tu foto al servidor...");
+        const formData = new FormData();
+        formData.append("files", imageFile, imageFile.name || "foto.jpg");
+        const uploadResponse = await fetch(`${space}/gradio_api/upload`, {
+          method: "POST",
+          body: formData
+        });
+        if (!uploadResponse.ok) throw new Error(`Falló la carga de la foto (${uploadResponse.status}).`);
+        const uploaded = await uploadResponse.json();
+        const uploadedPath = Array.isArray(uploaded) ? uploaded[0] : uploaded;
+        if (typeof uploadedPath !== "string") throw new Error("El servidor no aceptó la foto.");
+
+        const sessionHash = createSessionHash();
+        const data = createEndpointData(endpoint.parameters, uploadedPath, motionText);
+        onProgress("Foto recibida. Esperando turno en la cola...");
+        const joinResponse = await fetch(`${space}/gradio_api/queue/join`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            data,
+            fn_name: endpoint.name,
+            session_hash: sessionHash
+          })
+        });
+        if (!joinResponse.ok) throw new Error(`No se pudo iniciar la animación (${joinResponse.status}).`);
+        const joined = await joinResponse.json();
+        if (joined && joined.error) throw new Error(joined.error);
+
+        onProgress("Procesando la animación. El servidor gratuito puede tardar unos minutos...");
+        const streamUrl = `${space}/gradio_api/queue/data?session_hash=${encodeURIComponent(sessionHash)}`;
+        const response = await fetch(streamUrl);
+        if (!response.ok || !response.body) throw new Error("No se pudo recibir el resultado de la cola.");
+        const reader = response.body.getReader();
+        const decoder = new TextDecoder();
+        let buffer = "";
+        let resultData = null;
+        let serverError = null;
+
+        while (true) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          buffer += decoder.decode(value, { stream: true });
+          const events = buffer.split("\n\n");
+          buffer = events.pop() || "";
+          for (const rawEvent of events) {
+            const dataLine = rawEvent.split("\n").find((line) => line.startsWith("data:"));
+            if (!dataLine) continue;
+            let message;
+            try { message = JSON.parse(dataLine.slice(5).trim()); } catch { continue; }
+            if (message.msg === "process_starts") onProgress("Generando los fotogramas del video...");
+            if (message.msg === "estimation") onProgress("En cola de espera. El servicio está preparando tu animación...");
+            if (message.msg === "process_completed") {
+              if (message.success === false || message.output?.error) {
+                serverError = message.output?.error || "El servidor no pudo completar la animación.";
+              } else {
+                resultData = message.output?.data;
+              }
+            }
+            if (message.msg === "process_cancelled") serverError = "La solicitud fue cancelada por el servidor.";
+          }
+          if (resultData || serverError) break;
+        }
+
+        if (serverError) throw new Error(String(serverError));
+        if (!resultData) throw new Error("La conexión terminó antes de recibir el video.");
+        const mediaUrl = findMediaUrl(resultData);
+        if (!mediaUrl) throw new Error("El servidor terminó, pero no devolvió un video reconocible.");
+        const absoluteUrl = mediaUrl.startsWith("http") ? mediaUrl : `${space}${mediaUrl.startsWith("/") ? "" : "/"}${mediaUrl}`;
+        const videoResponse = await fetch(absoluteUrl);
+        if (!videoResponse.ok) throw new Error("No se pudo descargar el video generado.");
+        return await videoResponse.blob();
+      }
+
+      function chooseImageEndpoint(info) {
+        const endpoints = info && info.named_endpoints;
+        if (!endpoints || typeof endpoints !== "object") return null;
+        for (const [name, definition] of Object.entries(endpoints)) {
+          const parameters = Array.isArray(definition.parameters) ? definition.parameters : [];
+          const hasImage = parameters.some((parameter) => {
+            const type = JSON.stringify(parameter.type || {}).toLowerCase();
+            const label = `${parameter.label || ""} ${parameter.parameter_name || ""}`.toLowerCase();
+            return type.includes("image") || type.includes("filepath") || label.includes("image") || label.includes("photo");
+          });
+          if (hasImage) return { name, parameters };
+        }
+        return null;
+      }
+
+      function createEndpointData(parameters, uploadedPath, motionText) {
+        if (!parameters || parameters.length === 0) {
+          return [{ path: uploadedPath }, motionText];
+        }
+        let imageAssigned = false;
+        let promptAssigned = false;
+        return parameters.map((parameter) => {
+          const type = JSON.stringify(parameter.type || {}).toLowerCase();
+          const name = `${parameter.label || ""} ${parameter.parameter_name || ""}`.toLowerCase();
+          const isImage = type.includes("image") || type.includes("filepath") ||
+            name.includes("image") || name.includes("photo") || name.includes("input");
+          if (isImage && !imageAssigned) {
+            imageAssigned = true;
+            return { path: uploadedPath };
+          }
+          if ((name.includes("prompt") || name.includes("motion") || name.includes("movement") || name.includes("text")) && !promptAssigned) {
+            promptAssigned = true;
+            return motionText;
+          }
+          if (parameter.parameter_has_default) return parameter.parameter_default;
+          if (!promptAssigned && (type.includes("string") || type.includes("text"))) {
+            promptAssigned = true;
+            return motionText;
+          }
+          if (type.includes("bool")) return false;
+          if (type.includes("number") || type.includes("integer")) return 0;
+          return null;
+        });
+      }
+
+      function findMediaUrl(value) {
+        if (typeof value === "string") {
+          if (/^https?:\/\//i.test(value) || value.startsWith("/")) return value;
+          return null;
+        }
+        if (Array.isArray(value)) {
+          for (const item of value) {
+            const found = findMediaUrl(item);
+            if (found) return found;
+          }
+          return null;
+        }
+        if (value && typeof value === "object") {
+          for (const key of ["video", "url", "path", "name", "data"]) {
+            if (key in value) {
+              const found = findMediaUrl(value[key]);
+              if (found) return found;
+            }
+          }
+          for (const item of Object.values(value)) {
+            const found = findMediaUrl(item);
+            if (found) return found;
+          }
+        }
+        return null;
+      }
+
+      function createSessionHash() {
+        if (window.crypto && typeof window.crypto.randomUUID === "function") {
+          return window.crypto.randomUUID().replaceAll("-", "").slice(0, 11);
+        }
+        return Math.random().toString(36).slice(2, 13);
+      }
+
+      $("#animate-local").addEventListener("click", async () => {
+        clearError();
+        if (!selectedPhoto) {
+          showError("Selecciona una foto antes de crear la animación.");
+          $("#photo-file").focus();
+          return;
+        }
+        const button = $("#animate-local");
+        setButtonBusy(button, true, "CREANDO VIDEO...");
+        setLoading("Preparando una animación de cámara descargable en este dispositivo...", "Creando animación local");
+        try {
+          const videoBlob = await createLocalAnimation(selectedPhoto);
+          showBlobResult(videoBlob, "video", "myapp-animacion-local.webm", "Animación local");
+        } catch (error) {
+          showError(error.message || "No se pudo crear la animación en este navegador.");
+          resultSection.hidden = true;
+        } finally {
+          setButtonBusy(button, false);
+        }
+      });
+
+      async function createLocalAnimation(file) {
+        if (!window.MediaRecorder || !HTMLCanvasElement.prototype.captureStream) {
+          throw new Error("Este navegador no permite grabar video desde el lienzo. Prueba con Chrome actualizado en Android.");
+        }
+        const image = new Image();
+        const imageUrl = URL.createObjectURL(file);
+        try {
+          await new Promise((resolve, reject) => {
+            image.onload = resolve;
+            image.onerror = () => reject(new Error("No se pudo abrir la foto seleccionada."));
+            image.src = imageUrl;
+          });
+
+          const maxSide = 960;
+          const scale = Math.min(1, maxSide / Math.max(image.naturalWidth, image.naturalHeight));
+          const canvas = document.createElement("canvas");
+          canvas.width = Math.max(2, Math.round(image.naturalWidth * scale));
+          canvas.height = Math.max(2, Math.round(image.naturalHeight * scale));
+          const context = canvas.getContext("2d", { alpha: false });
+          if (!context) throw new Error("No se pudo preparar el lienzo de animación.");
+
+          const stream = canvas.captureStream(24);
+          const mimeType = ["video/webm;codecs=vp9", "video/webm;codecs=vp8", "video/webm"]
+            .find((type) => MediaRecorder.isTypeSupported(type));
+          let recorder;
+          try {
+            recorder = new MediaRecorder(stream, mimeType ? { mimeType } : undefined);
+          } catch {
+            stream.getTracks().forEach((track) => track.stop());
+            throw new Error("Este navegador no admite el formato de video necesario para descargar la animación.");
+          }
+
+          const chunks = [];
+          recorder.addEventListener("dataavailable", (event) => {
+            if (event.data && event.data.size) chunks.push(event.data);
+          });
+          const finished = new Promise((resolve, reject) => {
+            recorder.addEventListener("stop", () => resolve(new Blob(chunks, { type: recorder.mimeType || "video/webm" })), { once: true });
+            recorder.addEventListener("error", () => reject(new Error("Ocurrió un error al grabar el video.")), { once: true });
+          });
+
+          const duration = 5000;
+          const startedAt = performance.now();
+          recorder.start(250);
+
+          await new Promise((resolve) => {
+            const drawFrame = (now) => {
+              const progress = Math.min(1, (now - startedAt) / duration);
+              const zoom = 1.04 + progress * 0.1;
+              const imageRatio = image.naturalWidth / image.naturalHeight;
+              const canvasRatio = canvas.width / canvas.height;
+              let drawWidth = canvas.width;
+              let drawHeight = canvas.height;
+              if (imageRatio > canvasRatio) {
+                drawHeight = canvas.height;
+                drawWidth = drawHeight * imageRatio;
+              } else {
+                drawWidth = canvas.width;
+                drawHeight = drawWidth / imageRatio;
+              }
+              drawWidth *= zoom;
+              drawHeight *= zoom;
+              const pan = Math.sin(progress * Math.PI) * canvas.width * 0.025;
+              context.fillStyle = "#080d17";
+              context.fillRect(0, 0, canvas.width, canvas.height);
+              context.drawImage(image, (canvas.width - drawWidth) / 2 - pan, (canvas.height - drawHeight) / 2, drawWidth, drawHeight);
+              if (progress >= 1) {
+                resolve();
+              } else {
+                animationFrame = requestAnimationFrame(drawFrame);
+              }
+            };
+            animationFrame = requestAnimationFrame(drawFrame);
+          });
+
+          cancelAnimationFrame(animationFrame);
+          recorder.stop();
+          const videoBlob = await finished;
+          stream.getTracks().forEach((track) => track.stop());
+          if (!videoBlob.size) throw new Error("El navegador generó un video vacío. Inténtalo de nuevo.");
+          return videoBlob;
+        } finally {
+          URL.revokeObjectURL(imageUrl);
+        }
+      }
+    })();
+  </script>
+</body>
+</html>
