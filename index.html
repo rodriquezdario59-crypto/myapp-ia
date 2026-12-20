@@ -18,13 +18,6 @@
     header { text-align: center; margin-bottom: 18px; }
     h1 { color: #38bdf8; font-size: 24px; }
     .sub { color: #94a3b8; font-size: 11px; letter-spacing: 1.5px; margin-top: 4px; }
-    .tabs { display: flex; gap: 8px; margin-bottom: 16px; }
-    .tab {
-      flex: 1; padding: 13px; border: none; border-radius: 12px;
-      font-weight: bold; font-size: 13px; cursor: pointer;
-      background: #1e293b; color: #94a3b8; transition: 0.2s;
-    }
-    .tab.active { background: #0284c7; color: #ffffff; }
     .tarjeta {
       background: #1e293b; border-radius: 16px; padding: 16px;
       border: 1px solid #334155;
@@ -38,16 +31,6 @@
       color: #ffffff; padding: 12px; border-radius: 10px;
       margin-bottom: 14px; font-size: 15px; outline: none;
     }
-    .btn-subir {
-      display: block; width: 100%; padding: 18px; text-align: center;
-      background: #0f172a; border: 2px dashed #38bdf8; border-radius: 12px;
-      color: #38bdf8; font-weight: bold; cursor: pointer; margin-bottom: 14px;
-    }
-    input[type="file"] { display: none; }
-    #vistaPrevia {
-      max-width: 100%; max-height: 240px; border-radius: 10px;
-      margin: 0 auto 14px auto; display: none; object-fit: contain;
-    }
     .btn-accion {
       width: 100%; padding: 15px; border: none; border-radius: 12px;
       font-size: 15px; font-weight: bold; color: #ffffff; cursor: pointer;
@@ -60,7 +43,7 @@
       min-height: 120px; display: flex; flex-direction: column;
       align-items: center; justify-content: center;
     }
-    .resultado img, .resultado video {
+    .resultado img {
       max-width: 100%; border-radius: 10px; margin-bottom: 12px;
     }
     .btn-descargar {
@@ -68,20 +51,14 @@
       background: #10b981; color: #ffffff; text-decoration: none;
       border-radius: 10px; font-weight: bold; font-size: 14px;
     }
-    .oculto { display: none; }
   </style>
 </head>
 <body>
   <div class="contenedor">
     <header>
       <h1>✨ Myapp Studio IA</h1>
-      <div class="sub">MOTOR REAL DE IMAGEN Y VIDEO IA</div>
+      <div class="sub">MOTOR REAL DE IMAGEN IA</div>
     </header>
-
-    <div class="tabs">
-      <button class="tab active" id="tabImg" onclick="cambiarPestana('img')">🖼️ CREAR IMAGEN</button>
-      <button class="tab" id="tabVid" onclick="cambiarPestana('vid')">🎞️ ANIMAR FOTO</button>
-    </div>
 
     <div id="panelImg" class="tarjeta">
       <label class="titulo-campo">Describe la imagen que quieres crear:</label>
@@ -97,62 +74,12 @@
       <button class="btn-accion" id="btnGenImg" onclick="generarImagenReal()">✨ GENERAR IMAGEN HD</button>
     </div>
 
-    <div id="panelVid" class="tarjeta oculto">
-      <label for="inputFoto" class="btn-subir" id="labelSubir">📁 TOCA AQUÍ PARA SUBIR TU FOTO</label>
-      <input type="file" id="inputFoto" accept="image/*" onchange="procesarFotoSubida(event)">
-      <img id="vistaPrevia" alt="Vista previa">
-
-      <label class="titulo-campo">¿Qué movimiento quieres que haga la persona o escena?</label>
-      <textarea id="textoVid" rows="3" placeholder="Ej: El tigre camina hacia adelante mirando a la cámara..."></textarea>
-
-      <button class="btn-accion" id="btnGenVid" onclick="generarVideoReal()">🎬 DAR VIDA A LA FOTO (IA)</button>
-    </div>
-
     <div class="resultado" id="cajaResultado">
-      <p style="color:#64748b; font-size: 14px;">Aquí aparecerá tu imagen o video generado</p>
+      <p style="color:#64748b; font-size: 14px;">Aquí aparecerá tu imagen generada</p>
     </div>
   </div>
-    <script>
-    let fotoComprimidaBase64 = null;
 
-    function cambiarPestana(tipo) {
-      document.getElementById('tabImg').classList.toggle('active', tipo === 'img');
-      document.getElementById('tabVid').classList.toggle('active', tipo === 'vid');
-      document.getElementById('panelImg').classList.toggle('oculto', tipo !== 'img');
-      document.getElementById('panelVid').classList.toggle('oculto', tipo !== 'vid');
-    }
-
-    function procesarFotoSubida(evento) {
-      const archivo = evento.target.files[0];
-      if (!archivo) return;
-
-      const lector = new FileReader();
-      lector.onload = function(e) {
-        const img = new Image();
-        img.onload = function() {
-          const canvas = document.createElement('canvas');
-          const maxLado = 384;
-          let w = img.width;
-          let h = img.height;
-          if (w > h && w > maxLado) { h = Math.round(h * maxLado / w); w = maxLado; }
-          else if (h > maxLado) { w = Math.round(w * maxLado / h); h = maxLado; }
-
-          canvas.width = w;
-          canvas.height = h;
-          const ctx = canvas.getContext('2d');
-          ctx.drawImage(img, 0, 0, w, h);
-
-          fotoComprimidaBase64 = canvas.toDataURL('image/jpeg', 0.75);
-          const preview = document.getElementById('vistaPrevia');
-          preview.src = fotoComprimidaBase64;
-          preview.style.display = 'block';
-          document.getElementById('labelSubir').innerText = "✅ FOTO LISTA (TOCA PARA CAMBIAR)";
-        };
-        img.src = e.target.result;
-      };
-      lector.readAsDataURL(archivo);
-    }
-
+  <script>
     async function generarImagenReal() {
       const texto = document.getElementById('textoImg').value.trim();
       if (!texto) return alert("Escribe primero qué imagen deseas crear.");
@@ -181,80 +108,6 @@
         caja.innerHTML = '<img src="' + data.resultado + '" alt="Imagen IA"><a href="' + data.resultado + '" target="_blank" download="imagen-flux-ia.webp" class="btn-descargar">⬇️ DESCARGAR IMAGEN HD</a>';
       } catch (err) {
         caja.innerHTML = '<p style="color:#f87171; font-size:13px;">⚠️ ' + err.message + '</p>';
-      } finally {
-        btn.disabled = false;
-      }
-    }
-            async function generarVideoReal() {
-      if (!fotoComprimidaBase64) return alert("Primero toca el recuadro azul para subir una foto.");
-      const movimiento = document.getElementById('textoVid').value.trim();
-      if (!movimiento) return alert("Escribe qué movimiento quieres que haga la foto.");
-
-      const caja = document.getElementById('cajaResultado');
-      const btn = document.getElementById('btnGenVid');
-
-      btn.disabled = true;
-      let segSubida = 0;
-      const relojSubida = setInterval(() => {
-        segSubida++;
-        caja.innerHTML = '<p style="color:#38bdf8;">📤 Enviando foto al motor de video... (' + segSubida + 's)</p>';
-      }, 1000);
-
-      try {
-        const ctrl = new AbortController();
-        const tOut = setTimeout(() => ctrl.abort(), 25000);
-
-        const respInicio = await fetch('/api/animar', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          signal: ctrl.signal,
-          body: JSON.stringify({
-            tipo: 'video',
-            accion: 'iniciar',
-            imagenBase64: fotoComprimidaBase64,
-            prompt: movimiento + ", realistic motion, smooth natural movement, high quality"
-          })
-        });
-
-        clearTimeout(tOut);
-        clearInterval(relojSubida);
-
-        const textoInicio = await respInicio.text();
-        let datos;
-        try { datos = JSON.parse(textoInicio); } catch (e) { throw new Error("Respuesta inválida del servidor: " + textoInicio.slice(0, 60)); }
-        if (!respInicio.ok) throw new Error(datos.error || "Error al iniciar video");
-
-        let segundos = 0;
-        while (segundos < 300) {
-          segundos += 25;
-          caja.innerHTML = '<p style="color:#38bdf8;">🎬 Procesando movimiento real... (' + segundos + 's)<br><span style="font-size:12px;color:#94a3b8;">No cierres esta ventana</span></p>';
-
-          const respRev = await fetch('/api/animar', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              tipo: 'video',
-              accion: 'revisar',
-              streamUrl: datos.streamUrl,
-              replica: datos.replica
-            })
-          });
-
-          const est = await respRev.json();
-          if (!respRev.ok || est.estado === 'error') throw new Error(est.error || "Error en el servidor");
-
-          if (est.estado === 'listo') {
-            caja.innerHTML = '<video src="' + est.resultado + '" controls autoplay loop playsinline></video><a href="' + est.resultado + '" download="video-animado-ia.mp4" class="btn-descargar">⬇️ DESCARGAR VIDEO MP4</a>';
-            btn.disabled = false;
-            return;
-          }
-        }
-        throw new Error("El servidor tardó más de 5 minutos. Intenta de nuevo.");
-
-      } catch (err) {
-        clearInterval(relojSubida);
-        const msg = err.name === 'AbortError' ? "La subida tardó más de 25s. Revisa tu conexión o intenta de nuevo." : err.message;
-        caja.innerHTML = '<p style="color:#f87171; font-size:13px;">⚠️ ' + msg + '</p>';
       } finally {
         btn.disabled = false;
       }
